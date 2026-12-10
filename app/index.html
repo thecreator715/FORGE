@@ -1138,7 +1138,7 @@ document.addEventListener('keydown',e=>{const mod=e.metaKey||e.ctrlKey;if(mod&&e
 /* ---------- look: modes, themes, header, settings page ---------- */
 const MODES=[['grey','Claude grey','#1f1e1d','#2a2927'],['dark','Dark','#0f0f11','#18181b'],['black','Black (OLED)','#000','#0a0a0a'],['light','Light','#e8e6e1','#fcfbf9']];
 const BGFX=[['flat','Flat'],['subtle','Subtle gradient'],['rich','Rich gradient']];
-const TIERS=[['aix-cloud','AIX ALPHA (fast)'],['aix','AIX ALPHA Node (your Mac, slower)']];
+const TIERS=[['aix-cloud','AIX ALPHA (fast)'],['aix-xq','AIX ALPHA XQ (highest, 2.5x credits)'],['aix','AIX ALPHA Node (your Mac, slower)']];
 const modelLabel=()=>(TIERS.find(t=>t[0]===settings.tier)||TIERS[1])[1];
 const isAix=()=>true;
 
@@ -1243,7 +1243,7 @@ function aixMsg(e){const c=e.code;return c==='aix_need_mac'?'This view blocks ou
 async function aixModels(){aixCheck();if(!aixViaCurl()){const r=await fetch(aixBase()+'/v1/models',{headers:{authorization:'Bearer '+String(settings.aix.key).trim()}});if(r.status===401)throw{code:'aix_auth'};if(r.status===402)throw{code:'aix_credits'};if(!r.ok)throw{code:'aix_fail',detail:'HTTP '+r.status};let names='';try{const j=await r.json();names=(j.data||[]).map(x=>x.id).join(', ')}catch(e){}return 'Connected. '+(names?'Models: '+names:'Key accepted.')}const r=await D.childProcess.exec('/usr/bin/curl -sS -m 20 -K - '+shq(aixBase()+'/v1/models')+" -w '\\n[[HTTP:%{http_code}]]'",{input:aixCfg(),timeout:30000});const o=r.stdout||'',m=o.match(/\[\[HTTP:(\d+)\]\]/),code=m?+m[1]:0;if(code===401)throw{code:'aix_auth'};if(code===402)throw{code:'aix_credits'};if(code!==200)throw{code:'aix_fail',detail:r.stderr||('HTTP '+code)};let names='';try{const j=JSON.parse(o.replace(/\n?\[\[HTTP:\d+\]\]\s*$/,''));names=(j.data||[]).map(x=>x.id).join(', ')}catch(e){}return 'Connected. '+(names?'Models: '+names:'Key accepted.')}
 async function aixGenerate(turns,{signal,onText}){aixCheck();
  const msgs=turns.map((t,i)=>i===0?{role:'system',content:t.content}:t);
- const body={model:settings.tier==='aix-cloud'?'aix-alpha-cloud':'aix-alpha',stream:true,max_tokens:4096,messages:msgs};
+ const T=settings.tier,body={model:T==='aix-xq'?'aix-alpha-cloud-xq':T==='aix-cloud'?'aix-alpha-cloud':'aix-alpha',stream:true,max_tokens:T==='aix-xq'?49152:T==='aix-cloud'?32000:4096,messages:msgs};
  if(!aixViaCurl())return await aixFetchGen(body,{signal,onText});
  const tmp=(await D.os.tmpdir())+'/forge-aix-request.json';await D.fs.writeFile(tmp,JSON.stringify(body),'utf8');
  const proc=D.childProcess.spawn('/usr/bin/curl',['-sN','--max-time','900','-X','POST',aixBase()+'/v1/chat/completions','-H','content-type: application/json','-K','-','--data-binary','@'+tmp,'-w','\n[[HTTP:%{http_code}]]']);
