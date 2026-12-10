@@ -1141,6 +1141,17 @@ const BGFX=[['flat','Flat'],['subtle','Subtle gradient'],['rich','Rich gradient'
 const TIERS=[['aix','AIX ALPHA'],['aix-cloud','AIX ALPHA Cloud']];
 const modelLabel=()=>(TIERS.find(t=>t[0]===settings.tier)||TIERS[1])[1];
 const isAix=()=>true;
+
+const GCID='57741475322-aav7vb972bscss26ohf6ihc08gsdb92d.apps.googleusercontent.com';
+async function gSignIn(){const r=$('#gres'),say=m=>{if(r)r.textContent=m};
+ try{say('Loading Google...');if(!window.google||!google.accounts){await new Promise((ok,no)=>{const x=document.createElement('script');x.src='https://accounts.google.com/gsi/client';x.async=true;x.onload=ok;x.onerror=()=>no(new Error('blocked'));document.head.appendChild(x);setTimeout(()=>no(new Error('timeout')),8000)})}}
+ catch(e){say('Google sign-in is blocked in this view. Open the hosted FORGE page or the FORGE.html file in your browser.');return}
+ if(!settings.aix.url)settings.aix.url='https://aix-alpha.aixalpha.workers.dev';
+ google.accounts.id.initialize({client_id:GCID,callback:async resp=>{try{say('Signing in...');const base=aixBase();
+  const a=await fetch(base+'/api/account/google',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({credential:resp.credential})});const aj=await a.json();if(!a.ok||!aj.token)throw new Error(aj.error||'Sign-in failed');
+  const k=await fetch(base+'/api/keys',{method:'POST',headers:{'content-type':'application/json',authorization:'Bearer '+aj.token},body:JSON.stringify({name:'FORGE'})});const kj=await k.json();if(!k.ok||!kj.key)throw new Error(kj.error||'Could not create a key');
+  settings.aix.key=kj.key;settings.aix.email=(aj.account&&aj.account.email)||'';persist();renderSettings();toast('Signed in. Your AIX ALPHA key is saved on this device.')}catch(e){say(String(e.message||e).slice(0,160))}}});
+ const box=$('#gbtn');if(box){box.innerHTML='';google.accounts.id.renderButton(box,{theme:'filled_black',size:'large',text:'continue_with'})};say('Choose your Google account.')}
 const aixReady=()=>!!((D&&D.childProcess||AIXNET.ok)&&settings.aix.url&&settings.aix.key);
 function themeColors(name){let t=THEMES.find(x=>x[0]===name)||THEMES[0];if(t[0]==='Monochrome')t=settings.mode==='light'?['Monochrome','#3b3b3b','#000000','#6b6b6b']:['Monochrome','#f6f6f6','#8a8a8a','#ffffff'];return t}
 function applyLook(){const r=document.documentElement,s=r.style,t=themeColors(settings.theme);
@@ -1182,6 +1193,7 @@ function secHTML(k){const S=settings;
  if(k==='model'){const a=S.aix;return`<div class="sg"><h5>Model</h5><p>FORGE is wired to AIX ALPHA only. It works in the FORGE Mac app and when you open the FORGE.html file in your browser. Inside the Claude page preview, outside servers are blocked.</p>${optBtns('tier',TIERS,S.tier)}</div>
  <div class="sg"><h5>AIX ALPHA connection</h5><p>Create a key on the API tab of your AIX ALPHA app, then paste your Worker address and key here. Keys are kept on this device only.</p>
  <div class="srow"><div><b>API base URL</b><small>Example: https://aix-alpha.your-name.workers.dev</small><input class="sinp" data-in="aix.url" placeholder="https://" value="${esc(a.url)}" spellcheck="false" style="margin-top:7px"></div></div>
+ <div class="srow"><div><b>Sign in with Google</b><small id="gres">${settings.aix.email?'Signed in as '+esc(settings.aix.email)+'.':'Creates your account and API key automatically. Works from the hosted page or the FORGE.html file.'}</small></div><div id="gbtn"><button class="btn pri" data-gsign>Continue with Google</button></div></div>
  <div class="srow"><div><b>API key</b><small>Starts with aixk_</small><input class="sinp" data-in="aix.key" type="password" placeholder="aixk_..." value="${esc(a.key)}" spellcheck="false" autocomplete="off" style="margin-top:7px"></div></div>
  <div class="srow"><div><b>Test connection</b><small id="aixres">${aixViaCurl()||AIXNET.ok?'Calls GET /v1/models with your key.':'Cannot reach the server from this view. Use the Mac app or the FORGE.html file.'}</small></div><button class="btn pri" data-aixtest>Test</button></div>
  <div class="note">AIX ALPHA answers are capped at about 4,000 tokens, so FORGE asks it for compact projects. Ask for big projects in steps.</div></div>`}
@@ -1210,6 +1222,7 @@ $('#spage').addEventListener('click',async e=>{const t=e.target;let b;
  if((b=t.closest('[data-set]'))){let v=b.dataset.v;setSetting(b.dataset.set,v);renderSettings();return}
  if((b=t.closest('[data-tg]'))){const p=b.dataset.tg;const k=p.split('.');let o=settings;while(k.length>1)o=o[k.shift()];setSetting(p,!o[k[0]]);if(p==='autosave'&&settings.autosave&&!cur.diskDir)toast('Use Export, then Save to ~/FORGE once to choose this project folder.',4200);renderSettings();return}
  if((b=t.closest('[data-preset]'))){const p=b.dataset.preset;if(p==='bw-dark'){Object.assign(settings,{mode:'black',theme:'Monochrome',bgfx:'subtle'})}else if(p==='bw-light'){Object.assign(settings,{mode:'light',theme:'Monochrome',bgfx:'subtle'})}else{Object.assign(settings,{mode:'grey',theme:'Crimson',bgfx:'subtle',radius:18,density:'comfy'})}persist();applyLook();renderSettings();return}
+ if(t.closest('[data-gsign]')){gSignIn();return}
  if(t.closest('[data-aixtest]')){const r=$('#aixres');if(!aixViaCurl()){await aixProbe()}if(!aixViaCurl()&&!AIXNET.ok){r.textContent='Cannot reach the server from this view. Use the Mac app or the FORGE.html file.';return}r.textContent='Testing...';try{const out=await aixModels();r.textContent=out}catch(x){r.textContent=friendly(x)}return}
  if((b=t.closest('[data-act]'))){const a=b.dataset.act;
   if(a==='expset'){saveFile('forge-settings.json',JSON.stringify({...settings,aix:{url:settings.aix.url,key:''}},null,2))}
