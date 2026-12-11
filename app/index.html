@@ -498,6 +498,9 @@ button,.btn,.ibtn,.rb,.tc,.chip,.pi,.sw,.seg button{transition:background .18s v
 .m.a .bub{contain:layout}
 #clog .fixbar{display:flex;align-items:center;justify-content:space-between;gap:10px;position:sticky;top:0;background:var(--bg1,#141414);padding:6px 4px;border-bottom:1px solid var(--bd,rgba(255,255,255,.1));z-index:1}
 #clog .cn{margin-left:auto;padding:0 7px;border-radius:9px;background:rgba(255,255,255,.1);font-size:11px;color:var(--tx2,#bbb);height:18px;line-height:18px}
+#dropz{position:fixed;inset:0;z-index:9998;display:none;align-items:center;justify-content:center;background:rgba(10,10,10,.72);backdrop-filter:blur(4px);pointer-events:none}#dropz.on{display:flex}#dropz div{padding:34px 54px;border:2px dashed var(--acc,#4ade80);border-radius:20px;font-size:18px;color:#fff;background:rgba(0,0,0,.5)}
+#ctxm{position:fixed;z-index:9999;display:none;min-width:220px;padding:6px;border-radius:12px;background:#161616;border:1px solid rgba(255,255,255,.12);box-shadow:0 14px 40px rgba(0,0,0,.6)}#ctxm button{display:flex;justify-content:space-between;width:100%;padding:7px 10px;border:0;background:none;color:#e8e8e8;font:13px inherit;border-radius:8px;cursor:pointer;text-align:left}#ctxm button:hover:not(:disabled){background:rgba(255,255,255,.09)}#ctxm button:disabled{opacity:.35;cursor:default}#ctxm hr{border:0;border-top:1px solid rgba(255,255,255,.1);margin:5px 2px}
+.att .docchip{display:flex;align-items:center;height:54px;padding:0 12px;border-radius:10px;border:1px solid var(--line2);font-size:12px;max-width:160px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
 </style>
 </head>
 <body>
@@ -969,8 +972,8 @@ $('#msgs').addEventListener('click',e=>{const t=e.target.closest('button');if(!t
  else if('continue' in t.dataset){send('Your previous reply was cut off by the length limit. Files that finished are saved. Continue: write every remaining or incomplete file in full, then finish with the summary and next tags.')}
  else if('retry' in t.dataset){const u=[...cur.messages].reverse().find(x=>x.role==='user');if(u)send(u.text)}
  else if('copy' in t.dataset){const id=t.closest('.m').dataset.id,m=cur.messages.find(x=>x.id===id);navigator.clipboard&&navigator.clipboard.writeText(m.text+(m.summary?'\n\n'+m.summary:'')).then(()=>toast('Copied'),()=>toast('Copy was blocked here'))}});
-function renderComposer(){renderStatus();$('#prog').hidden=!ui.busy;const s=$('#bSend');s.innerHTML=ic(ui.busy?'stop':'send');s.classList.toggle('stop',ui.busy);s.title=ui.busy?'Stop':'Send';$$('#modeseg button').forEach(b=>b.classList.toggle('on',b.dataset.mode===cur.mode));$('#tier').value=settings.tier;$('#bAttach').hidden=false;
- $('#atts').innerHTML=ui.attach.map((a,i)=>`<div class="att"><img src="${a.url}" alt="Attachment"><button type="button" data-rm="${i}" aria-label="Remove">x</button></div>`).join('');renderRec();
+function renderComposer(){renderStatus();$('#prog').hidden=!ui.busy;const s=$('#bSend');s.innerHTML=ic(ui.busy?'stop':'send');s.classList.toggle('stop',ui.busy);s.title=ui.busy?'Stop':'Send';$$('#modeseg button').forEach(b=>b.classList.toggle('on',b.dataset.mode===cur.mode));$('#tier').value=settings.tier;$('#bAttach').hidden=!(caps&&caps.images);
+ $('#atts').innerHTML=ui.attach.map((a,i)=>`<div class="att">${a.doc?'<div class="docchip">'+esc(a.name)+'</div>':'<img src="'+a.url+'" alt="Attachment">'}<button type="button" data-rm="${i}" aria-label="Remove">x</button></div>`).join('');renderRec();
  $('#prompt').placeholder=cur.mode==='build'?(Object.keys(cur.files).length?'Describe a change, a bug or a new feature':'Describe the app you want to build'):'Ask a question about the project'}
 function renderBanner(){const b=$('#banner');let h='';if(sampleChecked&&AIXNET.checked&&!aixViaCurl()&&!AIXNET.ok)h+='<div class="bn"><span style="white-space:normal;font-family:var(--ui)">This view cannot reach AIX ALPHA, so FORGE cannot generate here. Use the Mac app, or open the <b>FORGE.html</b> file in your browser. You can still edit, import and export files.</span></div>';if(ui.err&&!ui.busy&&ui.err.m!==ui.errSeen)h+=`<div class="bn"><span>Runtime error: ${esc(ui.err.m)}</span><button class="btn pri" data-fix style="height:26px">Fix it</button><button class="ibtn" data-dis style="width:24px;height:24px">${ic('x',14)}</button></div>`;b.innerHTML=h}
 $('#banner').addEventListener('click',e=>{const t=e.target.closest('button');if(!t)return;if('dis' in t.dataset){ui.errSeen=ui.err.m;renderBanner()}else if('fix' in t.dataset){fixNow(false)}});
@@ -996,7 +999,7 @@ function buildTurns(p,mode,userText,hasImg,aix){const kn=settings.instructions.t
  for(const m of hist){if(m.role==='user'){if(m.text)turns.push({role:'user',content:m.text})}else{const c=[m.text,(m.files&&m.files.length)?'[Changed files: '+m.files.map(f=>f.path).join(', ')+']':'',m.summary].filter(Boolean).join('\n');if(c)turns.push({role:'assistant',content:c})}}
  turns.push({role:'user',content:userText+(hasImg?'\n\n(The attached image is a screenshot or visual reference. Study it and use it.)':'')});return turns}
 function friendly(e){const c=e&&e.code;if(c&&String(c).indexOf('aix_')===0)return aixMsg(e);if(c==='not_granted')return'Claude access was declined for this page. Reload and allow it to build.';if(c==='rate_limited')return e.reason==='usage_limit'?'You reached your Claude usage limit. Try again later.':'Too many requests at once. Wait a moment and try again.';if(c==='session_expired')return'Your session expired. Sign in again and retry.';if(c==='sampling_disabled'||c==='capability_disabled'||c==='not_declared')return'Claude is not available for this account or view.';if(c==='prompt_too_large')return'The project is too large to send in one request. Remove big files and try again.';if(c==='refused')return'Claude declined that request. Try rewording it.';if(c==='image_rejected')return'That image could not be used. Try a different one.';return'The request was interrupted. Your files are safe. Try again.'}
-async function send(text){text=(text||'').trim();if(ui.busy){if(ui.busyP&&ui.busyP!==cur)toast('Another project is still building. It keeps running in the background.');return}const isFix=!!ui.freeFix;ui.freeFix=false;ui.curFix=isFix;if(!isFix)ui.fixTries=0;const atts=ui.attach.splice(0);const au=ui.aud;if(au&&!text&&!au.text){atts.forEach(a=>ui.attach.push(a));toast('Add a few words about the voice note first. Transcription is not available here.',4500);return}if(!text&&!atts.length&&!au){renderComposer();return}if(!text)text=au&&au.text?au.text:'Use the attached image as the reference.';
+async function send(text){text=(text||'').trim();if(ui.busy){if(ui.busyP&&ui.busyP!==cur)toast('Another project is still building. It keeps running in the background.');return}const isFix=!!ui.freeFix;ui.freeFix=false;ui.curFix=isFix;if(!isFix)ui.fixTries=0;const allA=ui.attach.splice(0),atts=allA.filter(a=>!a.doc);const dtx=allA.filter(a=>a.doc).map(a=>'\n\nATTACHED FILE '+a.name+':\n'+a.text).join('');const au=ui.aud;if(au&&!text&&!au.text){atts.forEach(a=>ui.attach.push(a));toast('Add a few words about the voice note first. Transcription is not available here.',4500);return}if(!text&&!allA.length&&!au){renderComposer();return}if(!text)text=au&&au.text?au.text:atts.length?'Use the attached image as the reference.':'Use the attached file as reference.';text+=dtx;
  const aix=isAix();const back=()=>{atts.forEach(a=>ui.attach.push(a));pr.value=text;autosize();renderComposer()};if(aix){try{aixCheck()}catch(e){toast(friendly(e),5000);if(e.code!=='aix_need_mac')openSettings('model');back();return}if(atts.length)toast('AIX ALPHA cannot see images, so they were left out.',4000)}else if(!sampleFn){toast('Claude is not available in this view.');back();return}
  ui.aud=null;const p=cur,mode=p.mode,firstBuild=!Object.keys(p.files).length;
  const um={id:uid(),role:'user',text,imgs:atts.map(a=>a.url),hadImages:atts.length,aud:au?au.url:null,audDur:au?au.dur:0,audPeaks:au?au.peaks:null,audText:au?au.text:'',hadAudio:!!au};const am={id:uid(),role:'assistant',text:'',files:[],dels:[],summary:'',nexts:[],mode,streaming:true,t0:now(),t:now(),events:[],stats:{},model:modelLabel()};
@@ -1987,6 +1990,85 @@ function openMembers(){let R=getRenew();
   const b=t.closest('[data-buy]');if(b){const k=key(b.dataset.buy),u=(payLinks()[k]||'').trim();if(!/^https:\/\//i.test(u)){const d=ov.querySelector('.memset');d.open=true;d.scrollIntoView({block:'center',behavior:'smooth'});return toast('Paste the '+(k.endsWith('_r')?'renewing ':'')+'checkout link for this plan first.',3500)}try{if(D&&D.shell&&D.shell.openExternal)D.shell.openExternal(u);else if(D&&D.shell&&D.shell.openPath)D.shell.openPath(u);else window.open(u,'_blank','noopener')}catch(x){window.open(u,'_blank','noopener')}return}
   if(t.closest('[data-paysave]')){const o={};let bad=0;ov.querySelectorAll('[data-pay]').forEach(i=>{const v=i.value.trim();if(v&&!/^https:\/\//i.test(v)){i.style.borderColor='#e5484d';bad=1}else if(v)o[i.dataset.pay]=v});if(bad)return toast('Links must start with https://');savePayLinks(o);const sc=ov.scrollTop,od=ov.querySelector('.memset').open;ov.innerHTML=html();ov.querySelector('.memset').open=od;ov.scrollTop=sc;toast('Checkout links saved on this device',2500)}});
  ov.addEventListener('keydown',e=>{if(e.key==='Escape')close()});}
+
+/* ---------- smart error fixing, free fixes, safe saving ---------- */
+function groupLogs(){const g=[],ix=new Map();for(const x of ui.logs){const k=x.k+'|'+x.m;const o=ix.get(k);if(o)o.n++;else{const n={k:x.k,m:x.m,n:1};ix.set(k,n);g.push(n)}}return g}
+function renderConsole(){const l=$('#clog');const g0=groupLogs();const gs=(typeof fxOn==='function'&&fxOn('erronly'))?g0.filter(x=>x.k==='error'):g0;const eu=g0.filter(x=>x.k==='error');const et=eu.reduce((a,x)=>a+x.n,0);const b=$('#ebadge');b.hidden=!et;b.textContent=et>99?'99+':et;
+ const bar=eu.length?`<div class="cl fixbar"><span>${eu.length} unique error${eu.length===1?'':'s'}${et>eu.length?' ('+et+' total)':''}</span><button class="btn pri" data-cfix style="height:24px">Fix with AIX, free</button></div>`:'';
+ l.innerHTML=gs.length?bar+gs.map(x=>`<div class="cl ${x.k}"><span class="lv">${x.k==='error'?'!':x.k==='warn'?'~':'>'}</span><span>${esc(x.m)}</span>${x.n>1?`<b class="cn">x${x.n}</b>`:''}</div>`).join(''):'<div style="color:var(--tx3)">Nothing logged yet.</div>';
+ if(ui.cons)l.scrollTop=l.scrollHeight;renderTop()}
+const ERR_HINTS=[
+ [/([\w$.]+)\.(find|map|filter|forEach|reduce|some|every|slice|push|sort|includes|length) is not a function|\.(find|map|filter|forEach|reduce|some|every|sort) is not a function/,'The value is not an array (it is an object, string, number or undefined). Check where it is assigned, any JSON.parse of saved data, and Object.values/entries use. Normalise with Array.isArray(x)?x:[] and migrate old saved data.'],
+ [/Cannot read properties of (null|undefined) \(reading '(\w+)'\)/,'Something is null or undefined when read. Often a missing element id, a script that runs before the DOM exists (wrap in DOMContentLoaded), or data not loaded yet. Guard with optional chaining and defaults.'],
+ [/Cannot set properties of (null|undefined)/,'An element lookup returned null. Check the id or selector against the HTML, and run the script after the DOM is ready.'],
+ [/(\w+) is not defined/,'A name is used but never declared, or the script order is wrong, or a file is not linked. Declare it, fix the typo, or load the file first.'],
+ [/has already been declared/,'The same const, let or class is declared twice, often because a script is included twice or two files share a name. Remove the duplicate.'],
+ [/Unexpected token|Unexpected end of input|missing \)|Invalid or unexpected token/,'This is a syntax error, likely a truncated or unbalanced block. Re-check the brackets and quotes near the end of the file.'],
+ [/is not iterable|is not a constructor|is not an object/,'The value has the wrong type for how it is used. Check what is assigned to it.'],
+ [/Failed to execute|InvalidStateError|NotAllowedError|AudioContext/,'A browser API was used in a way it rejects. Audio and fullscreen need a user click first; create or resume the AudioContext inside a click handler.']];
+function errReport(){const gs=groupLogs().filter(x=>x.k==='error').slice(0,4);const ids=new Set();const hints=new Set();
+ for(const e of gs){const m=e.m;let r;
+  if((r=m.match(/([\w$]+)\.(\w+) is not a function/))){ids.add(r[1])}
+  else if((r=m.match(/([\w$]+) is not defined/)))ids.add(r[1]);
+  else if((r=m.match(/reading '([\w$]+)'|setting '([\w$]+)'/)))ids.add(r[1]||r[2]);
+  else if((r=m.match(/Identifier '([\w$]+)'/)))ids.add(r[1]);
+  for(const h of ERR_HINTS)if(h[0].test(m)){hints.add(h[1]);break}}
+ const out=[];let budget=6500;
+ for(const id of [...ids].slice(0,6)){const bare=id.split('.')[0];const esc2=bare.replace(/[$]/g,'\\$');const useRe=new RegExp('\\b'+id.replace(/[.$]/g,'\\$&')+'\\b'),defRe=new RegExp('(?:const|let|var|function|class)\\s+'+esc2+'\\b|\\b'+esc2+'\\s*[:=][^=]');
+  for(const [fp,src] of Object.entries(cur.files)){if(!/\.(html?|js|mjs|jsx|ts|tsx)$/i.test(fp))continue;const L=src.split('\n');let used=0,def=0;
+   for(let i=0;i<L.length&&budget>0;i++){const isDef=defRe.test(L[i]),isUse=useRe.test(L[i]);if(!(isDef&&def<2)&&!(isUse&&used<2))continue;if(isDef)def++;else used++;
+    const a=Math.max(0,i-5),b=Math.min(L.length,i+6);const sn=fp+':'+(i+1)+(isDef?' (definition)':' (use)')+'\n'+L.slice(a,b).map((x,k)=>(a+k+1)+'  '+x.slice(0,180)).join('\n');if(budget-sn.length<0)break;budget-=sn.length;out.push(sn)}}}
+ return{errs:gs,hint:[...hints].join(' '),code:out}}
+function fixPrompt(){const r=errReport();const tail=ui.logs.slice(-10).map(l=>`[${l.k}] ${l.m}`).join('\n');
+ return 'The preview threw runtime errors. Find the root cause and fix it with the smallest change. Do not change the design. Return only the files that change, each in full.\n\nUNIQUE ERRORS:\n'+r.errs.map(e=>'- '+e.m+(e.n>1?'   (happened '+e.n+' times)':'')).join('\n')+(r.hint?'\n\nLIKELY CAUSE:\n'+r.hint:'')+(r.code.length?'\n\nRELEVANT CODE (file:line):\n'+r.code.join('\n\n'):'')+'\n\nRECENT CONSOLE OUTPUT:\n'+tail}
+function fixNow(auto){if(ui.busy||!cur)return;if(!groupLogs().some(x=>x.k==='error')){toast('No errors to fix.');return}
+ if(auto)ui.fixTries=(ui.fixTries||0)+1;const gs=groupLogs().filter(x=>x.k==='error');ui.errSeen=gs[0].m;ui.freeFix=true;cur.mode='build';
+ toast((auto?'Auto-fixing ':'Fixing ')+gs.length+' error'+(gs.length===1?'':'s')+'. Free, no credits used.');send(fixPrompt())}
+function autoFixCheck(p){if(p!==cur||ui.busy||settings.autofix===false||(ui.fixTries||0)>=2)return;if(!aixReady())return;if(!groupLogs().some(x=>x.k==='error'))return;fixNow(true)}
+$('#clog').addEventListener('click',e=>{if(e.target.closest('[data-cfix]'))fixNow(false)});
+function saveNow(){try{const data=projects.map(p=>({...p,messages:p.messages.map(m=>{const{imgs,...r}=m;return r})}));store.set('forge.projects',data);store.set('forge.current',cur&&cur.id);store.set('forge.settings',settings)}catch(e){}}
+addEventListener('pagehide',saveNow);addEventListener('beforeunload',saveNow);document.addEventListener('visibilitychange',()=>{if(document.hidden)saveNow()});
+/* ---------- drop, paste, attach any file, right-click menu ---------- */
+const TXT_RE=/\.(txt|md|json|csv|tsv|html?|css|scss|js|mjs|jsx|ts|tsx|py|java|c|h|cpp|go|rs|rb|php|sh|sql|xml|yml|yaml|toml|ini|log|svg|vue|svelte)$/i;
+function addAttach(f){if(!f)return;
+ if(f.type&&f.type.startsWith('image/')){if(ui.attach.filter(a=>!a.doc).length>=8){toast('Up to 8 images.');return}ui.attach.push({blob:f,url:URL.createObjectURL(f)});renderComposer();return}
+ if(TXT_RE.test(f.name||'')||(f.type&&/^text\/|json|xml|javascript/.test(f.type))){if(f.size>400000){toast(f.name+' is too large (400 KB max).');return}
+  const r=new FileReader();r.onload=()=>{ui.attach.push({doc:true,name:f.name,text:String(r.result).slice(0,200000),url:''});renderComposer();toast('Attached '+f.name)};r.readAsText(f);return}
+ toast((f.name||'That file')+' is not a supported type. Use images, text, code, JSON, CSV or HTML.')}
+const dz=document.createElement('div');dz.id='dropz';dz.innerHTML='<div>Drop images or files to attach</div>';document.body.appendChild(dz);let dd=0;
+const hasF=e=>e.dataTransfer&&[...(e.dataTransfer.types||[])].includes('Files');
+addEventListener('dragenter',e=>{if(hasF(e)){dd++;dz.classList.add('on')}});
+addEventListener('dragleave',e=>{if(hasF(e)){dd=Math.max(0,dd-1);if(!dd)dz.classList.remove('on')}});
+addEventListener('dragover',e=>{if(hasF(e))e.preventDefault()});
+addEventListener('drop',e=>{if(!hasF(e))return;e.preventDefault();dd=0;dz.classList.remove('on');[...e.dataTransfer.files].forEach(addAttach);pr.focus()});
+pr.addEventListener('paste',e=>{const fs=[...(e.clipboardData&&e.clipboardData.files||[])];if(fs.length){e.preventDefault();fs.forEach(addAttach)}});
+$('#fimg').multiple=true;$('#fimg').accept='image/*,.txt,.md,.json,.csv,.html,.css,.js,.jsx,.ts,.tsx,.py,.xml,.yml,.svg,.sql,.log';
+$('#fimg').addEventListener('change',e=>{});
+/* context menu */
+const cm=document.createElement('div');cm.id='ctxm';document.body.appendChild(cm);
+const hideCm=()=>{cm.style.display='none'};
+function cmShow(x,y,items){cm.innerHTML=items.map((it,i)=>it==='-'?'<hr>':`<button data-i="${i}"${it.off?' disabled':''}>${esc(it.t)}${it.k?`<kbd>${it.k}</kbd>`:''}</button>`).join('');cm._it=items;cm.style.display='block';const w=cm.offsetWidth,h=cm.offsetHeight;cm.style.left=Math.min(x,innerWidth-w-8)+'px';cm.style.top=Math.min(y,innerHeight-h-8)+'px'}
+cm.addEventListener('click',e=>{const b=e.target.closest('button[data-i]');if(!b)return;const it=cm._it[+b.dataset.i];hideCm();try{it.f()}catch(x){}});
+addEventListener('click',e=>{if(!cm.contains(e.target))hideCm()});addEventListener('blur',hideCm);addEventListener('scroll',hideCm,true);addEventListener('keydown',e=>{if(e.key==='Escape')hideCm()});
+const clickEl=s=>{const el=$(s);if(el)el.click()};
+document.addEventListener('contextmenu',e=>{
+ if(e.target.closest('iframe,#frame'))return;
+ const t=e.target;e.preventDefault();const it=[];const sel=String(getSelection()||'');
+ const msg=t.closest('.m');const code=t.closest('pre');
+ if(sel)it.push({t:'Copy selection',f:()=>navigator.clipboard.writeText(sel)});
+ if(code)it.push({t:'Copy code block',f:()=>{navigator.clipboard.writeText(code.innerText);toast('Copied')}});
+ if(msg){it.push({t:'Copy message',f:()=>{navigator.clipboard.writeText(msg.innerText);toast('Copied')}});
+  if(msg.classList.contains('u'))it.push({t:'Use as new prompt',f:()=>{pr.value=msg.innerText.trim();pr.dispatchEvent(new Event('input'));pr.focus()}})}
+ if(t===pr||t.closest('.composer,#composer,#atts')){it.push({t:'Paste',f:async()=>{try{const items=await navigator.clipboard.read();for(const i of items){const ty=i.types.find(x=>x.startsWith('image/'));if(ty){addAttach(new File([await i.getType(ty)],'pasted.png',{type:ty}));return}}}catch(x){}try{pr.value+=await navigator.clipboard.readText();pr.dispatchEvent(new Event('input'))}catch(x){toast('Press Cmd+V to paste.')}}});
+  it.push({t:'Attach image or file',f:()=>$('#fimg').click()});it.push({t:'Clear prompt',f:()=>{pr.value='';pr.dispatchEvent(new Event('input'))}});it.push('-');
+  it.push({t:'Mode: Build',f:()=>clickEl('#modeseg [data-mode=build]')});it.push({t:'Mode: Discuss',f:()=>clickEl('#modeseg [data-mode=discuss]')});
+  [['aix-cloud','Model: AIX ALPHA (fast)'],['aix-xq','Model: AIX ALPHA XQ (highest)'],['aix','Model: AIX ALPHA Node (your Mac)']].forEach(m=>it.push({t:m[1],f:()=>{settings.tier=m[0];persist();renderComposer();toast(m[1])}}))}
+ if(it.length)it.push('-');
+ it.push({t:'Fix errors (free)',off:!groupLogs().some(x=>x.k==='error')||ui.busy,f:()=>fixNow(false)});
+ it.push({t:'Undo last change',f:()=>clickEl('#bUndo')});it.push({t:'Redo',f:()=>clickEl('#bRedo')});it.push({t:'Version history',f:()=>clickEl('#bHist')});it.push({t:'Reload preview',f:()=>clickEl('#bReload')});
+ it.push({t:'Preview Lab',f:()=>clickEl('#bLab')});it.push({t:'Settings',f:()=>{try{openSettings()}catch(x){}}});
+ it.push({t:settings.autofix===false?'Turn auto-fix on':'Turn auto-fix off',f:()=>{settings.autofix=settings.autofix===false;persist();toast('Auto-fix '+(settings.autofix?'on':'off'))}});
+ cmShow(e.clientX,e.clientY,it)});
 
 /* ---------- boot ---------- */
 if(!projects.length)newProject();
