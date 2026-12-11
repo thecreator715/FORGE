@@ -489,6 +489,13 @@ button,.btn,.ibtn,.rb,.tc,.chip,.pi,.sw,.seg button{transition:background .18s v
 #mem .memin{max-width:none;width:100%;padding:40px 5vw 70px}
 #mem .plans{gap:28px}#mem .plan{padding:32px 30px 28px}#mem .howg{grid-template-columns:repeat(4,1fr)}#mem .memset{max-width:none}
 @media (max-width:900px){#mem .membar{padding:0 14px}#mem .memin{padding:26px 16px 50px}#mem .howg{grid-template-columns:1fr}}
+.act-log li details.ev{flex:1;min-width:0}
+.act-log li details.ev>summary{cursor:pointer;list-style:none;display:block}
+.act-log li details.ev>summary::-webkit-details-marker{display:none}
+.act-log li details.ev>summary::after{content:'';display:inline-block;width:5px;height:5px;margin-left:8px;border-right:1.5px solid var(--tx3);border-bottom:1.5px solid var(--tx3);transform:rotate(45deg) translateY(-2px);transition:transform .15s;opacity:.7}
+.act-log li details.ev[open]>summary::after{transform:rotate(-135deg) translateY(-1px)}
+.act-log .sub{margin:4px 0 2px 2px;padding-left:10px;border-left:1px solid var(--bd,rgba(255,255,255,.12));font-size:12px;color:var(--tx3);display:grid;gap:2px}
+.m.a .bub{contain:layout}
 </style>
 </head>
 <body>
@@ -880,7 +887,7 @@ function msgHTML(m,last){
   return`<div class="m u" data-id="${m.id}"><div class="bub">${im}${au}${m.hadImages&&!(m.imgs||[]).length?'<p><i>[image attached]</i></p>':''}${md(m.text)}</div></div>`}
  const streaming=m.streaming;let h='';
  const ev=m.events||[];
- if(ev.length||streaming){const dur=m.ms!=null?m.ms:(now()-(m.t0||now()));h+=`<details class="act-log" ${streaming?'open':''}><summary>${streaming?'<span class="spin"></span>':ic('check')}<span>${streaming?'Working':'Worked for '+fmtDur(dur)}</span>${streaming?`<span class="tmr" data-t0="${m.t0||now()}">${fmtDur(dur)}</span>`:''}<span class="chev">${ic('chev')}</span></summary><ul>${ev.map(e=>`<li class="${e.done===false?'':'done'}"><i></i><span>${esc(e.t)}</span><small>${fmtDur(e.at-(m.t0||e.at))}</small></li>`).join('')||'<li><i></i><span>Reading the request</span></li>'}</ul></details>`}
+ if(ev.length||streaming){const dur=m.ms!=null?m.ms:(now()-(m.t0||now()));h+=`<details class="act-log" data-s="${streaming?1:0}" ${streaming?'open':''}><summary>${streaming?'<span class="spin"></span>':ic('check')}<span>${streaming?'Working':'Worked for '+fmtDur(dur)}</span>${streaming?`<span class="tmr" data-t0="${m.t0||now()}">${fmtDur(dur)}</span>`:''}<span class="chev">${ic('chev')}</span></summary><ul>${ev.map(e=>`<li class="${e.done===false?'':'done'}"><i></i>${(e.sub&&e.sub.length)?`<details class="ev"${e.done===false?' open':''}><summary>${esc(e.t)}</summary><div class="sub">${e.sub.map(x=>`<div>${esc(x)}</div>`).join('')}</div></details>`:`<span>${esc(e.t)}</span>`}<small>${fmtDur(e.at-(m.t0||e.at))}</small></li>`).join('')||'<li><i></i><span>Reading the request</span></li>'}</ul></details>`}
  if(streaming&&!m.text&&!(m.files||[]).length)h+='<div class="think"><i></i><i></i><i></i><span>Thinking</span></div>';
  if(m.text)h+=md(m.text);
  if((m.files||[]).length)h+='<div class="steps">'+m.files.map(f=>{const st=(m.stats||{})[f.path];const d=f.done?(st?(st.isNew?'<span class="nw">NEW</span>':`<span class="ad">+${st.add}</span><span class="rm">-${st.rem}</span>`)+`<span style="color:var(--tx3)">${f.lines} ${f.lines===1?'line':'lines'}</span>`:f.lines+(f.lines===1?' line':' lines')):'<span style="color:var(--tx3)">writing</span>';return`<button class="fcard" data-open="${esc(f.path)}">${f.done?ic('file'):'<span class="spin"></span>'}<span class="fn">${esc(f.path)}</span><span class="df">${d}</span></button>`}).join('')+'</div>';
@@ -894,6 +901,34 @@ function msgHTML(m,last){
   const si=m.snapId?cur.snaps.findIndex(s=>s.id===m.snapId):-1;h+='<div class="acts">'+(m.text||m.summary?'<button data-copy>Copy</button>':'')+(last?'<button data-retry>Retry</button>':'')+(si>=0&&si!==cur.idx?`<button data-restore="${si}">Restore this version</button>`:'')+'</div>'}
  return`<div class="m a" data-id="${m.id}"><div class="av ${streaming?'busy':''}">F</div><div class="bub"><div class="aname">FORGE</div>${h}</div></div>`}
 setInterval(()=>{$$('.tmr[data-t0]').forEach(e=>{e.textContent=fmtDur(now()-(+e.dataset.t0))})},1000);
+
+const tierTok=()=>settings.tier==='aix-xq'?49152:settings.tier==='aix-cloud'?32000:4096;
+function secInfo(path,c){const ext=(path.split('.').pop()||'').toLowerCase();let sec='',sym='';
+ const last=(re,txt)=>{let m,r=null;const R=new RegExp(re.source,re.flags.includes('g')?re.flags:re.flags+'g');while((m=R.exec(txt)))r=m;return r};
+ const li=(re)=>{const m=last(re,c);return m?m.index:-1};
+ if(ext==='css')sec='CSS styles';else if(ext==='js'||ext==='mjs'||ext==='ts')sec='JavaScript';else if(ext==='json')sec='JSON data';else if(ext==='md')sec='Documentation';
+ else{const st=li(/<style\b/i),se=li(/<\/style>/i),sc=li(/<script\b/i),sce=li(/<\/script>/i),bd=li(/<body\b/i),hd=li(/<head\b/i);
+  if(st>se&&st>=sc)sec='CSS styles';else if(sc>sce)sec='JavaScript logic';else if(bd>=0)sec='page layout (HTML)';else if(hd>=0)sec='page head and fonts';else sec='document setup'}
+ const tail=c.slice(-6000);
+ if(/script|JavaScript|JSON/.test(sec)||ext==='js'){const m=last(/(?:function\s+|class\s+|const\s+|let\s+)([A-Za-z_$][\w$]*)/,tail);if(m)sym=m[1]}
+ else if(/CSS/.test(sec)){const m=last(/([.#][\w-]+|[a-z][\w-]*)[^{}]*\{/,tail);if(m)sym=m[0].replace(/\s*\{$/,'').trim().slice(0,40)}
+ else{const m=last(/<h[1-3][^>]*>([^<]{2,40})/i,tail)||last(/id="([\w-]+)"/,tail);if(m)sym=m[1]}
+ return{sec,sym}}
+function liveEv(am,files){const t0=am.t0||now();
+ if(am.text&&am.text.trim()){let e=am.events.find(x=>x.k==='plan');const first=am.text.trim().split(/(?<=[.!?])\s/)[0].slice(0,200);if(!e){e={k:'plan',t:'Planning the approach',at:now(),done:true,sub:[]};am.events.push(e)}e.sub=[first]}
+ for(const f of files){if(f.done)continue;let e=am.events.find(x=>x.k===f.path);if(!e){e={k:f.path,t:'Writing '+f.path,at:now(),done:false,sub:[]};am.events.push(e)}
+  const c=f.content||'',si=secInfo(f.path,c);e.sub=[countLines(c)+' lines, '+(c.length/1024).toFixed(1)+' KB so far','Working on: '+si.sec+(si.sym?', '+si.sym:''),'Speed: '+(c.length&&now()-e.at>800?Math.round(c.length/3.6/((now()-e.at)/1000))+' tokens/s':'warming up')]}}
+function liveDone(am,path,content,before){am.events=am.events.filter(x=>x.k!==path);const e=am.events[am.events.length-1];if(!e)return;const l=countLines(content),d=lineDiff(before,content);e.sub=[l+' lines, '+(content.length/1024).toFixed(1)+' KB',before==null?'New file':'+'+d.add+' added, -'+d.rem+' removed']}
+function morph(a,b){if(a.nodeType!==b.nodeType||a.nodeName!==b.nodeName){a.replaceWith(b);return b}
+ if(a.nodeType===3||a.nodeType===8){if(a.nodeValue!==b.nodeValue)a.nodeValue=b.nodeValue;return a}
+ const det=a.nodeName==='DETAILS';
+ for(const at of [...a.attributes])if(!b.hasAttribute(at.name)&&!(det&&at.name==='open'))a.removeAttribute(at.name);
+ for(const at of [...b.attributes]){if(det&&at.name==='open')continue;if(a.getAttribute(at.name)!==at.value)a.setAttribute(at.name,at.value)}
+ if(det&&a.classList.contains('act-log')&&a.getAttribute('data-s')!==b.getAttribute('data-s'))a.open=b.open;
+ const ac=[...a.childNodes],bc=[...b.childNodes];
+ for(let i=0;i<bc.length;i++){if(i<ac.length)morph(ac[i],bc[i]);else a.appendChild(bc[i])}
+ for(let i=ac.length-1;i>=bc.length;i--)a.removeChild(ac[i]);
+ return a}
 
 /* ---------- toast / modal ---------- */
 function toast(msg,ms){const t=document.createElement('div');t.className='tt';t.textContent=msg;$('#toast').appendChild(t);setTimeout(()=>t.remove(),ms||3400)}
@@ -923,7 +958,7 @@ $('#launch').addEventListener('click',e=>{if(e.target.closest('#hgo')){const v=$
 /* ---------- chat ---------- */
 function emptyChat(){return`<div class="empty"><div class="av" style="width:46px;height:46px;border-radius:15px;margin:0 auto;font-size:21px">F</div><h2>What should we build?</h2><p>Describe an app, a game or a site. I write the files, you watch the preview come alive.</p><div class="chips">${['A to-do app with a calm dark theme','A landing page for a coffee roaster','A mini space shooter game','A budget tracker with charts'].map(s=>`<button class="chip" data-next="${esc(s)}">${esc(s)}</button>`).join('')}</div></div>`}
 function renderChat(){const b=$('#msgs');const ms=cur.messages;if(!ms.length){b.innerHTML=emptyChat();return}const lastA=[...ms].reverse().find(m=>m.role==='assistant');b.innerHTML=ms.map(m=>msgHTML(m,m===lastA)).join('');b.scrollTop=b.scrollHeight}
-function updateMsg(m){const el=$(`#msgs [data-id="${m.id}"]`);if(!el)return renderChat();const box=$('#msgs'),stick=box.scrollHeight-box.scrollTop-box.clientHeight<90;const t=document.createElement('div');t.innerHTML=msgHTML(m,true);el.replaceWith(t.firstChild);if(stick)box.scrollTop=box.scrollHeight}
+function updateMsg(m){const el=$(`#msgs [data-id="${m.id}"]`);if(!el)return renderChat();const box=$('#msgs'),stick=box.scrollHeight-box.scrollTop-box.clientHeight<90;const t=document.createElement('div');t.innerHTML=msgHTML(m,true);morph(el,t.firstChild);if(stick)box.scrollTop=box.scrollHeight}
 $('#msgs').addEventListener('click',e=>{const t=e.target.closest('button');if(!t)return;
  if(t.dataset.open){ui.tab='code';ui.openFile=t.dataset.open;ui.autoSwitched=true;if(ui.mob==='chat')setMob('work');renderTop();renderStage()}
  else if(t.dataset.next!=null){send(t.dataset.next)}
@@ -963,10 +998,10 @@ async function send(text){text=(text||'').trim();if(ui.busy)return;const atts=ui
  ui.aud=null;const p=cur,mode=p.mode,firstBuild=!Object.keys(p.files).length;
  const um={id:uid(),role:'user',text,imgs:atts.map(a=>a.url),hadImages:atts.length,aud:au?au.url:null,audDur:au?au.dur:0,audPeaks:au?au.peaks:null,audText:au?au.text:'',hadAudio:!!au};const am={id:uid(),role:'assistant',text:'',files:[],dels:[],summary:'',nexts:[],mode,streaming:true,t0:now(),t:now(),events:[],stats:{},model:modelLabel()};
  p.messages.push(um,am);ui.busy=true;ui.live=null;ui.autoSwitched=false;ui.ctl=new AbortController();ui.err=null;renderHead();renderChat();renderComposer();renderBanner();renderStage();
- const applied={};let latest='',tm=0,changed=false;const before={...p.files};const ev=(t,done)=>{am.events.push({t,at:now(),done})};ev('Read '+Object.keys(p.files).length+' project file'+(Object.keys(p.files).length===1?'':'s')+(au?' and the voice note':''));
+ const applied={};let latest='',tm=0,changed=false;const before={...p.files};const ev=(t,done)=>{am.events.push({t,at:now(),done})};ev('Read '+Object.keys(p.files).length+' project file'+(Object.keys(p.files).length===1?'':'s')+(au?' and the voice note':''));{const ks=Object.keys(p.files);am.events[0].sub=ks.length?ks.slice(0,14):['Empty project, starting fresh'];ev('Model: '+modelLabel());am.events[1].sub=['Reply budget: up to '+tierTok().toLocaleString()+' tokens','Mode: '+mode]}
  const apply=(t,final)=>{const o=parseOut(t,mode);am.text=o.lead;if(mode==='build'){if(o.name&&p.name==='Untitled project'){p.name=o.name}
-   am.files=o.files.map(f=>({path:f.path,lines:countLines(f.content),done:f.done}));const w=o.files.find(f=>!f.done);ui.live=w?{path:w.path,content:w.content}:null;
-   for(const f of o.files){if(!f.done)continue;if(applied[f.path]!==f.content.length){p.files[f.path]=f.content;applied[f.path]=f.content.length;changed=true;if(!am.stats[f.path])ev((before[f.path]==null?'Created ':'Updated ')+f.path);am.stats[f.path]=Object.assign({isNew:before[f.path]==null},lineDiff(before[f.path],f.content))}}
+   am.files=o.files.map(f=>({path:f.path,lines:countLines(f.content),done:f.done}));liveEv(am,o.files);const w=o.files.find(f=>!f.done);ui.live=w?{path:w.path,content:w.content}:null;
+   for(const f of o.files){if(!f.done)continue;if(applied[f.path]!==f.content.length){p.files[f.path]=f.content;applied[f.path]=f.content.length;changed=true;if(!am.stats[f.path]){ev((before[f.path]==null?'Created ':'Updated ')+f.path);liveDone(am,f.path,f.content,before[f.path])}am.stats[f.path]=Object.assign({isNew:before[f.path]==null},lineDiff(before[f.path],f.content))}}
    if(o.files.length&&!ui.autoSwitched&&firstBuild&&p===cur){ui.autoSwitched=true;if(ui.tab==='preview'){ui.prevTab='preview';ui.tab='code'}ui.openFile=o.files[0].path;renderTop()}
    if(final){for(const d of o.dels){if(p.files[d]!=null){delete p.files[d];changed=true}}am.dels=o.dels;am.summary=o.summary;am.nexts=o.nexts}}
   if(p!==cur)return;updateMsg(am);if(mode==='build'){if(ui.tab==='code'||ui.tab==='split'){renderTree();syncLive()}else renderStage();if(changed&&!final){ui.pvDirty=true;if(ui.tab!=='code')schedPreview(700)}}};
