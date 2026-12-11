@@ -496,6 +496,8 @@ button,.btn,.ibtn,.rb,.tc,.chip,.pi,.sw,.seg button{transition:background .18s v
 .act-log li details.ev[open]>summary::after{transform:rotate(-135deg) translateY(-1px)}
 .act-log .sub{margin:4px 0 2px 2px;padding-left:10px;border-left:1px solid var(--bd,rgba(255,255,255,.12));font-size:12px;color:var(--tx3);display:grid;gap:2px}
 .m.a .bub{contain:layout}
+#clog .fixbar{display:flex;align-items:center;justify-content:space-between;gap:10px;position:sticky;top:0;background:var(--bg1,#141414);padding:6px 4px;border-bottom:1px solid var(--bd,rgba(255,255,255,.1));z-index:1}
+#clog .cn{margin-left:auto;padding:0 7px;border-radius:9px;background:rgba(255,255,255,.1);font-size:11px;color:var(--tx2,#bbb);height:18px;line-height:18px}
 </style>
 </head>
 <body>
@@ -644,7 +646,7 @@ const RULES_DISCUSS=['You are FORGE in Discuss mode, a senior front-end engineer
 
 /* ---------- state ---------- */
 const DEFAULTS=()=>({theme:'Crimson',mode:'grey',bgfx:'subtle',radius:18,density:'comfy',tier:'aix-cloud',instructions:'',autosave:false,defMode:'build',aix:{url:'https://aix-alpha.aixalpha.workers.dev',key:''},mic:{lang:'en-US',tr:true},lab:{autoOpen:false},fxOn:[],stats:{builds:0,tok:0},credit1:'Designed and built by',credit2:'BONSAI LABS'});
-const settings=Object.assign(DEFAULTS(),store.get('forge.settings',{}));{const d=DEFAULTS();['aix','mic','lab','stats'].forEach(k=>{settings[k]=Object.assign(d[k],settings[k]||{})});if(!THEMES.some(t=>t[0]===settings.theme))settings.theme='Crimson';if(!settings.tierv){settings.tier='aix-cloud';settings.tierv=1}if(/Chroma Labs/i.test(settings.credit2||''))settings.credit2='BONSAI LABS';if(!['grey','dark','black','light'].includes(settings.mode))settings.mode='grey';if(!['aix','aix-cloud'].includes(settings.tier))settings.tier='aix'};{const lk=store.get('forge.look',null);if(lk&&typeof lk==='object')['theme','mode','bgfx','radius','density'].forEach(k=>{if(lk[k]!=null)settings[k]=lk[k]});if(!THEMES.some(t=>t[0]===settings.theme))settings.theme='Crimson';if(!['grey','dark','black','light'].includes(settings.mode))settings.mode='grey'}
+const settings=Object.assign(DEFAULTS(),store.get('forge.settings',{}));{const d=DEFAULTS();['aix','mic','lab','stats'].forEach(k=>{settings[k]=Object.assign(d[k],settings[k]||{})});if(!THEMES.some(t=>t[0]===settings.theme))settings.theme='Crimson';if(settings.autofix==null)settings.autofix=true;if(!settings.tierv){settings.tier='aix-cloud';settings.tierv=1}if(/Chroma Labs/i.test(settings.credit2||''))settings.credit2='BONSAI LABS';if(!['grey','dark','black','light'].includes(settings.mode))settings.mode='grey';if(!['aix','aix-cloud'].includes(settings.tier))settings.tier='aix'};{const lk=store.get('forge.look',null);if(lk&&typeof lk==='object')['theme','mode','bgfx','radius','density'].forEach(k=>{if(lk[k]!=null)settings[k]=lk[k]});if(!THEMES.some(t=>t[0]===settings.theme))settings.theme='Crimson';if(settings.autofix==null)settings.autofix=true;if(!['grey','dark','black','light'].includes(settings.mode))settings.mode='grey'}
 let projects=store.get('forge.projects',[]);
 let cur=null,sampleFn=null,caps=null,dl=null,D=null;
 const ui={tab:'preview',dev:'desktop',cons:false,drawer:false,page:'index.html',openFile:null,logs:[],busy:false,live:null,attach:[],err:null,errSeen:'',ctl:null,pvDirty:false,confirm:null,diskList:null,autoSwitched:false,mob:'chat'};
@@ -895,9 +897,10 @@ function msgHTML(m,last){
  if(m.summary)h+=`<div class="sum">${md(m.summary)}</div>`;
  if(m.error)h+=`<div class="warn">${esc(m.error)}</div>`;
  if(m.truncated)h+='<div class="warn">The answer hit the length limit. Finished files are saved. <button class="chip" data-continue style="margin-left:6px">Continue building</button></div>';
+ if(m.interrupted)h+='<div class="warn">This build was interrupted by a refresh. Finished files are saved. <button class="chip" data-continue style="margin-left:6px">Continue building</button></div>';
  if(m.stopped)h+='<div class="sum">Stopped.</div>';
  if(!streaming&&last&&(m.nexts||[]).length&&!ui.busy)h+='<div class="chips">'+m.nexts.map(n=>`<button class="chip" data-next="${esc(n)}">${esc(n)}</button>`).join('')+'</div>';
- if(!streaming){const meta=[m.model?`<b>${esc(m.model)}</b>`:'',m.ms!=null?fmtDur(m.ms):'',m.tok?'~'+m.tok.toLocaleString()+' tokens':'',m.t?new Date(m.t).toLocaleTimeString([], {hour:'numeric',minute:'2-digit'}):''].filter(Boolean);if(meta.length)h+=`<div class="meta">${meta.join('<span>·</span>')}</div>`;
+ if(!streaming){const meta=[m.model?`<b>${esc(m.model)}</b>`:'',m.free?'<b>Free fix, no credits used</b>':'',m.ms!=null?fmtDur(m.ms):'',m.tok?'~'+m.tok.toLocaleString()+' tokens':'',m.t?new Date(m.t).toLocaleTimeString([], {hour:'numeric',minute:'2-digit'}):''].filter(Boolean);if(meta.length)h+=`<div class="meta">${meta.join('<span>·</span>')}</div>`;
   const si=m.snapId?cur.snaps.findIndex(s=>s.id===m.snapId):-1;h+='<div class="acts">'+(m.text||m.summary?'<button data-copy>Copy</button>':'')+(last?'<button data-retry>Retry</button>':'')+(si>=0&&si!==cur.idx?`<button data-restore="${si}">Restore this version</button>`:'')+'</div>'}
  return`<div class="m a" data-id="${m.id}"><div class="av ${streaming?'busy':''}">F</div><div class="bub"><div class="aname">FORGE</div>${h}</div></div>`}
 setInterval(()=>{$$('.tmr[data-t0]').forEach(e=>{e.textContent=fmtDur(now()-(+e.dataset.t0))})},1000);
@@ -970,7 +973,7 @@ function renderComposer(){renderStatus();$('#prog').hidden=!ui.busy;const s=$('#
  $('#atts').innerHTML=ui.attach.map((a,i)=>`<div class="att"><img src="${a.url}" alt="Attachment"><button type="button" data-rm="${i}" aria-label="Remove">x</button></div>`).join('');renderRec();
  $('#prompt').placeholder=cur.mode==='build'?(Object.keys(cur.files).length?'Describe a change, a bug or a new feature':'Describe the app you want to build'):'Ask a question about the project'}
 function renderBanner(){const b=$('#banner');let h='';if(sampleChecked&&AIXNET.checked&&!aixViaCurl()&&!AIXNET.ok)h+='<div class="bn"><span style="white-space:normal;font-family:var(--ui)">This view cannot reach AIX ALPHA, so FORGE cannot generate here. Use the Mac app, or open the <b>FORGE.html</b> file in your browser. You can still edit, import and export files.</span></div>';if(ui.err&&!ui.busy&&ui.err.m!==ui.errSeen)h+=`<div class="bn"><span>Runtime error: ${esc(ui.err.m)}</span><button class="btn pri" data-fix style="height:26px">Fix it</button><button class="ibtn" data-dis style="width:24px;height:24px">${ic('x',14)}</button></div>`;b.innerHTML=h}
-$('#banner').addEventListener('click',e=>{const t=e.target.closest('button');if(!t)return;if('dis' in t.dataset){ui.errSeen=ui.err.m;renderBanner()}else if('fix' in t.dataset){const m=ui.err.m;ui.errSeen=m;const tail=ui.logs.slice(-12).map(l=>`[${l.k}] ${l.m}`).join('\n');cur.mode='build';send('The preview threw this runtime error. Find the root cause and fix it without changing the design:\n\n'+m+'\n\nRecent console output:\n'+tail)}});
+$('#banner').addEventListener('click',e=>{const t=e.target.closest('button');if(!t)return;if('dis' in t.dataset){ui.errSeen=ui.err.m;renderBanner()}else if('fix' in t.dataset){fixNow(false)}});
 
 /* ---------- composer ---------- */
 const pr=$('#prompt');
@@ -993,13 +996,13 @@ function buildTurns(p,mode,userText,hasImg,aix){const kn=settings.instructions.t
  for(const m of hist){if(m.role==='user'){if(m.text)turns.push({role:'user',content:m.text})}else{const c=[m.text,(m.files&&m.files.length)?'[Changed files: '+m.files.map(f=>f.path).join(', ')+']':'',m.summary].filter(Boolean).join('\n');if(c)turns.push({role:'assistant',content:c})}}
  turns.push({role:'user',content:userText+(hasImg?'\n\n(The attached image is a screenshot or visual reference. Study it and use it.)':'')});return turns}
 function friendly(e){const c=e&&e.code;if(c&&String(c).indexOf('aix_')===0)return aixMsg(e);if(c==='not_granted')return'Claude access was declined for this page. Reload and allow it to build.';if(c==='rate_limited')return e.reason==='usage_limit'?'You reached your Claude usage limit. Try again later.':'Too many requests at once. Wait a moment and try again.';if(c==='session_expired')return'Your session expired. Sign in again and retry.';if(c==='sampling_disabled'||c==='capability_disabled'||c==='not_declared')return'Claude is not available for this account or view.';if(c==='prompt_too_large')return'The project is too large to send in one request. Remove big files and try again.';if(c==='refused')return'Claude declined that request. Try rewording it.';if(c==='image_rejected')return'That image could not be used. Try a different one.';return'The request was interrupted. Your files are safe. Try again.'}
-async function send(text){text=(text||'').trim();if(ui.busy)return;const atts=ui.attach.splice(0);const au=ui.aud;if(au&&!text&&!au.text){atts.forEach(a=>ui.attach.push(a));toast('Add a few words about the voice note first. Transcription is not available here.',4500);return}if(!text&&!atts.length&&!au){renderComposer();return}if(!text)text=au&&au.text?au.text:'Use the attached image as the reference.';
+async function send(text){text=(text||'').trim();if(ui.busy){if(ui.busyP&&ui.busyP!==cur)toast('Another project is still building. It keeps running in the background.');return}const isFix=!!ui.freeFix;ui.freeFix=false;ui.curFix=isFix;if(!isFix)ui.fixTries=0;const atts=ui.attach.splice(0);const au=ui.aud;if(au&&!text&&!au.text){atts.forEach(a=>ui.attach.push(a));toast('Add a few words about the voice note first. Transcription is not available here.',4500);return}if(!text&&!atts.length&&!au){renderComposer();return}if(!text)text=au&&au.text?au.text:'Use the attached image as the reference.';
  const aix=isAix();const back=()=>{atts.forEach(a=>ui.attach.push(a));pr.value=text;autosize();renderComposer()};if(aix){try{aixCheck()}catch(e){toast(friendly(e),5000);if(e.code!=='aix_need_mac')openSettings('model');back();return}if(atts.length)toast('AIX ALPHA cannot see images, so they were left out.',4000)}else if(!sampleFn){toast('Claude is not available in this view.');back();return}
  ui.aud=null;const p=cur,mode=p.mode,firstBuild=!Object.keys(p.files).length;
  const um={id:uid(),role:'user',text,imgs:atts.map(a=>a.url),hadImages:atts.length,aud:au?au.url:null,audDur:au?au.dur:0,audPeaks:au?au.peaks:null,audText:au?au.text:'',hadAudio:!!au};const am={id:uid(),role:'assistant',text:'',files:[],dels:[],summary:'',nexts:[],mode,streaming:true,t0:now(),t:now(),events:[],stats:{},model:modelLabel()};
- p.messages.push(um,am);ui.busy=true;ui.live=null;ui.autoSwitched=false;ui.ctl=new AbortController();ui.err=null;renderHead();renderChat();renderComposer();renderBanner();renderStage();
+ p.messages.push(um,am);am.free=isFix;ui.busyP=p;ui.busy=true;ui.live=null;ui.autoSwitched=false;ui.ctl=new AbortController();ui.err=null;renderHead();renderChat();renderComposer();renderBanner();renderStage();
  const applied={};let latest='',tm=0,changed=false;const before={...p.files};const ev=(t,done)=>{am.events.push({t,at:now(),done})};ev('Read '+Object.keys(p.files).length+' project file'+(Object.keys(p.files).length===1?'':'s')+(au?' and the voice note':''));{const ks=Object.keys(p.files);am.events[0].sub=ks.length?ks.slice(0,14):['Empty project, starting fresh'];ev('Model: '+modelLabel());am.events[1].sub=['Reply budget: up to '+tierTok().toLocaleString()+' tokens','Mode: '+mode]}
- const apply=(t,final)=>{const o=parseOut(t,mode);am.text=o.lead;if(mode==='build'){if(o.name&&p.name==='Untitled project'){p.name=o.name}
+ const apply=(t,final)=>{if(now()-(ui.lastSave||0)>1200){ui.lastSave=now();saveNow()};const o=parseOut(t,mode);am.text=o.lead;if(mode==='build'){if(o.name&&p.name==='Untitled project'){p.name=o.name}
    am.files=o.files.map(f=>({path:f.path,lines:countLines(f.content),done:f.done}));liveEv(am,o.files);const w=o.files.find(f=>!f.done);ui.live=w?{path:w.path,content:w.content}:null;
    for(const f of o.files){if(!f.done)continue;if(applied[f.path]!==f.content.length){p.files[f.path]=f.content;applied[f.path]=f.content.length;changed=true;if(!am.stats[f.path]){ev((before[f.path]==null?'Created ':'Updated ')+f.path);liveDone(am,f.path,f.content,before[f.path])}am.stats[f.path]=Object.assign({isNew:before[f.path]==null},lineDiff(before[f.path],f.content))}}
    if(o.files.length&&!ui.autoSwitched&&firstBuild&&p===cur){ui.autoSwitched=true;if(ui.tab==='preview'){ui.prevTab='preview';ui.tab='code'}ui.openFile=o.files[0].path;renderTop()}
@@ -1015,10 +1018,10 @@ async function send(text){text=(text||'').trim();if(ui.busy)return;const atts=ui
  am.ms=now()-am.t0;am.tok=estTok(latest);ev(am.error?'Stopped with an error':am.stopped?'Stopped':'Finished',true);settings.stats.builds++;settings.stats.tok+=am.tok||0;am.streaming=false;ui.busy=false;ui.live=null;if(mode==='build'&&!am.text&&!am.files.length&&!am.error&&!am.stopped){am.error='Claude did not return any files. Try rephrasing, or switch to Discuss mode to ask a question.'}
  if(changed){const s=pushSnap(p,text,am.id);am.snapId=s.id}
  if(am.files.length&&!am.snapId)am.files=[];
- if(!p.files[ui.page])ui.page=pickPage(p.files);if(!p.files[ui.openFile])ui.openFile=Object.keys(p.files)[0]||null;
+ if(p===cur){if(!p.files[ui.page])ui.page=pickPage(p.files);if(!p.files[ui.openFile])ui.openFile=Object.keys(p.files)[0]||null}
  touch(p);
  clearTimeout(pvT);if(p===cur){if(ui.prevTab){ui.tab=ui.prevTab;ui.prevTab=null}if(changed)ui.pvDirty=true;renderAll();if(ui.tab==='code'||ui.tab==='split')renderCode()}
- notifyDone(am);}
+ notifyDone(am);setTimeout(()=>autoFixCheck(p),3500);}
 async function notifyDone(m){try{if(D&&D.notification&&!document.hasFocus()&&await D.permissions.state('notifications')==='granted')await D.notification.show({body:m.error?'FORGE hit a problem.':(m.summary||'Your build is ready.').slice(0,200)})}catch(e){}}
 
 /* ---------- code view ---------- */
@@ -1050,8 +1053,6 @@ document.addEventListener('dragover',e=>{if(e.dataTransfer&&[...e.dataTransfer.t
 document.addEventListener('drop',e=>{const fs=[...(e.dataTransfer&&e.dataTransfer.files||[])];if(!fs.length)return;e.preventDefault();const imgs=fs.filter(f=>/^(image|audio)\//.test(f.type));if(imgs.length&&e.target.closest&&e.target.closest('#chat')){imgs.forEach(addAttach)}else importFiles(fs)});
 
 /* ---------- console ---------- */
-function renderConsole(){const l=$('#clog');const errs=ui.logs.filter(x=>x.k==='error').length;const b=$('#ebadge');b.hidden=!errs;b.textContent=errs;const L0=fxOn('erronly')?ui.logs.filter(x=>x.k==='error'):ui.logs;l.innerHTML=L0.length?L0.map(x=>`<div class="cl ${x.k}"><span class="lv">${x.k==='error'?'!':x.k==='warn'?'~':'>'}</span><span>${esc(x.m)}</span></div>`).join(''):'<div style="color:var(--tx3)">Nothing logged yet.</div>';if(ui.cons)l.scrollTop=l.scrollHeight;renderTop()}
-
 /* ---------- top bar actions ---------- */
 $('#tabseg').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;setTab(b.dataset.tab)});function setTab(t){ui.tab=t;renderTop();renderStage();if(t!=='preview')renderCode()}
 $('#devseg').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;setDev(b.dataset.dev)});
@@ -1111,7 +1112,7 @@ $('#plist').addEventListener('click',async e=>{const r=e.target.closest('[data-r
  const k=e.target.closest('[data-disk]');if(k){await openFromDisk(k.dataset.disk);return}
  const i=e.target.closest('[data-id]');if(i)openProject(i.dataset.id)});
 function toggleDrawer(on){ui.drawer=on==null?!ui.drawer:on;$('#drawer').classList.toggle('open',ui.drawer);$('#rProj').classList.toggle('on',ui.drawer);if(ui.drawer){if(D&&D.fs&&ui.diskList===null)listDisk().then(l=>{ui.diskList=l;renderDrawer()});renderDrawer();setMob('chat')}}
-function openProject(id){const p=projects.find(x=>x.id===id);if(!p)return;if(ui.busy){toast('Wait for the current build to finish, or stop it first.');return}cur=p;ui.tab=ui.tab==='split'?'split':'preview';ui.openTabs=[];ui.page=pickPage(p.files);ui.openFile=Object.keys(p.files)[0]||null;ui.logs=[];ui.err=null;ui.live=null;ui.attach=[];ui.pvDirty=true;$('#launch').dataset.k='';toggleDrawer(false);persist();renderAll();refreshPreview(true)}
+function openProject(id){const p=projects.find(x=>x.id===id);if(!p)return;cur=p;ui.tab=ui.tab==='split'?'split':'preview';ui.openTabs=[];ui.page=pickPage(p.files);ui.openFile=Object.keys(p.files)[0]||null;ui.logs=[];ui.err=null;ui.live=null;ui.attach=[];ui.pvDirty=true;$('#launch').dataset.k='';toggleDrawer(false);persist();renderAll();refreshPreview(true)}
 function createProject(){if(ui.busy){toast('Wait for the current build to finish, or stop it first.');return}const e=projects.find(p=>!p.messages.length&&!Object.keys(p.files).length);if(e){openProject(e.id)}else{const p=newProject();openProject(p.id)}$('#prompt').focus()}
 $('#dNew').addEventListener('click',createProject);
 
@@ -1232,7 +1233,7 @@ function secHTML(k){const S=settings;
  <div class="srow"><div><b>API key</b><small>Starts with aixk_</small><input class="sinp" data-in="aix.key" type="password" placeholder="aixk_..." value="${esc(a.key)}" spellcheck="false" autocomplete="off" style="margin-top:7px"></div></div>
  <div class="srow"><div><b>Test connection</b><small id="aixres">${aixViaCurl()||AIXNET.ok?'Calls GET /v1/models with your key.':'Cannot reach the server from this view. Use the Mac app or the FORGE.html file.'}</small></div><button class="btn pri" data-aixtest>Test</button></div>
  <div class="note">AIX ALPHA answers are capped at about 4,000 tokens, so FORGE asks it for compact projects. Ask for big projects in steps.</div></div>`}
- if(k==='build')return`<div class="sg"><h5>Standing instructions</h5><p>Added to every build, in every project.</p><textarea class="sinp" data-in="instructions" placeholder="Example: always use a dark theme, keep code in separate files, add keyboard shortcuts.">${esc(S.instructions)}</textarea></div>
+ if(k==='build')return`<div class="sg"><h5>Error fixing</h5>${togRow('autofix','Auto-fix errors (free)','When the preview throws an error, FORGE reads it, finds the code, and fixes it by itself, up to 2 tries. Fixes do not use credits, up to 20 a day.',S.autofix!==false)}</div>`+`<div class="sg"><h5>Standing instructions</h5><p>Added to every build, in every project.</p><textarea class="sinp" data-in="instructions" placeholder="Example: always use a dark theme, keep code in separate files, add keyboard shortcuts.">${esc(S.instructions)}</textarea></div>
  <div class="sg"><h5>Defaults</h5>${optBtns('defMode',[['build','Start in Build'],['discuss','Start in Discuss']],S.defMode)}${togRow('lab.autoOpen','Open the Preview Lab with each project','Keeps the 100+ preview tools one click away.',S.lab.autoOpen)}</div>`;
  if(k==='voice')return`<div class="sg"><h5>Voice input</h5><p>The mic button records a voice note you can preview before sending. Where your browser supports speech recognition, the words are typed into the message box so you can fix them first.</p>${togRow('mic.tr','Transcribe voice notes','Uses the browser speech recogniser when it exists. Claude reads the transcript, not the raw audio.',S.mic.tr)}
  <div class="srow"><div><b>Language</b><small>Used for transcription</small></div><select class="sinp" data-in="mic.lang">${[['en-US','English (US)'],['en-GB','English (UK)'],['es-ES','Espanol'],['fr-FR','Francais'],['de-DE','Deutsch'],['pt-BR','Portugues (BR)'],['ja-JP','Japanese'],['ko-KR','Korean'],['zh-CN','Chinese']].map(([v,l])=>`<option value="${v}" ${S.mic.lang===v?'selected':''}>${l}</option>`).join('')}</select></div>
@@ -1281,7 +1282,7 @@ async function aixGenerate(turns,{signal,onText}){aixCheck();
  const T=settings.tier,body={model:T==='aix-xq'?'aix-alpha-cloud-xq':T==='aix-cloud'?'aix-alpha-cloud':'aix-alpha',stream:true,max_tokens:T==='aix-xq'?49152:T==='aix-cloud'?32000:4096,messages:msgs};
  if(!aixViaCurl())return await aixFetchGen(body,{signal,onText});
  const tmp=(await D.os.tmpdir())+'/forge-aix-request.json';await D.fs.writeFile(tmp,JSON.stringify(body),'utf8');
- const proc=D.childProcess.spawn('/usr/bin/curl',['-sN','--max-time','900','-X','POST',aixBase()+'/v1/chat/completions','-H','content-type: application/json','-K','-','--data-binary','@'+tmp,'-w','\n[[HTTP:%{http_code}]]']);
+ const proc=D.childProcess.spawn('/usr/bin/curl',['-sN','--max-time','900','-X','POST',aixBase()+'/v1/chat/completions','-H','content-type: application/json',...(ui.curFix?['-H','x-aix-fix: 1']:[]),'-K','-','--data-binary','@'+tmp,'-w','\n[[HTTP:%{http_code}]]']);
  return await new Promise((resolve,reject)=>{let buf='',text='',raw='',err='',finish=null,http=null,fin=false,errObj=null;
   const line=l=>{l=l.replace(/\r$/,'');const hm=l.match(/^\[\[HTTP:(\d+)\]\]$/);if(hm){http=+hm[1];return}
    if(l.startsWith('data:')){const d=l.slice(5).trim();if(d==='[DONE]')return;try{const j=JSON.parse(d);const c=j.choices&&j.choices[0];if(c){const dt=(c.delta&&c.delta.content)||(c.message&&c.message.content)||'';if(dt){text+=dt;onText&&onText({text})}if(c.finish_reason)finish=c.finish_reason}if(j.error)errObj=j.error}catch(e){}}
@@ -1299,7 +1300,7 @@ async function aixGenerate(turns,{signal,onText}){aixCheck();
   proc.stdin.write(aixCfg()).then(()=>proc.stdin.end()).catch(()=>{})})}
 
 async function aixFetchGen(body,{signal,onText}){let text='',finish=null,errObj=null;let r;
- try{r=await fetch(aixBase()+'/v1/chat/completions',{method:'POST',signal,headers:{'content-type':'application/json',authorization:'Bearer '+String(settings.aix.key).trim()},body:JSON.stringify(body)})}
+ try{r=await fetch(aixBase()+'/v1/chat/completions',{method:'POST',signal,headers:{'content-type':'application/json',authorization:'Bearer '+String(settings.aix.key).trim(),...(ui.curFix?{'x-aix-fix':'1'}:{})},body:JSON.stringify(body)})}
  catch(e){if(signal&&signal.aborted)throw{code:'cancelled',text};throw{code:'aix_fail',detail:'Could not reach the server. Check the address and your connection.',text}}
  if(r.status===401)throw{code:'aix_auth',text};if(r.status===402)throw{code:'aix_credits',text};
  if(!r.ok){let d='HTTP '+r.status;try{const j=await r.json();d=(j.error&&(j.error.message||j.error))||d}catch(e){}throw{code:'aix_fail',detail:d,text}}
@@ -1990,7 +1991,7 @@ function openMembers(){let R=getRenew();
 /* ---------- boot ---------- */
 if(!projects.length)newProject();
 const want=store.get('forge.current',null);cur=projects.find(p=>p.id===want)||projects.slice().sort((a,b)=>b.updated-a.updated)[0];
-projects.forEach(p=>{p.messages.forEach(m=>{m.streaming=false});if(p.idx==null||p.idx>=p.snaps.length)p.idx=p.snaps.length-1;if(!p.snaps.length){p.snaps=[{id:uid(),ts:now(),label:'Start',files:{...p.files}}];p.idx=0}});
+projects.forEach(p=>{p.messages.forEach(m=>{if(m.streaming)m.interrupted=true;m.streaming=false});if(p.idx==null||p.idx>=p.snaps.length)p.idx=p.snaps.length-1;if(!p.snaps.length){p.snaps=[{id:uid(),ts:now(),label:'Start',files:{...p.files}}];p.idx=0}});
 ui.page=pickPage(cur.files);ui.openFile=Object.keys(cur.files)[0]||null;
 $('#hMem').onclick=openMembers;applyLook();setDev(ui.dev);renderAll();if(settings.lab.autoOpen)toggleLab(true);if(Object.keys(cur.files).length){ui.pvDirty=true;refreshPreview(true)}
 initClaude();initDesktop();
